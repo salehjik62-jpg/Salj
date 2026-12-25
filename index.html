@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>اتصال فيديو</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    body{margin:0;background:#111;color:#fff;font-family:system-ui;display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px}
+    .box{display:flex;gap:8px;width:100%;max-width:500px}
+    input{flex:1;padding:10px;border-radius:8px;border:0;background:#222;color:#fff}
+    button{padding:10px 14px;border-radius:8px;border:0;background:#2563eb;color:#fff;font-weight:700;cursor:pointer}
+    .end{background:#dc2626}
+    .wrap{position:relative;width:100%;max-width:500px;aspect-ratio:4/3;background:#000;border-radius:12px;overflow:hidden}
+    #remote{width:100%;height:100%;object-fit:cover}
+    #local{position:absolute;bottom:10px;left:10px;width:110px;border-radius:8px;border:2px solid #fff}
+  </style>
+</head>
+<body>
+  <div id="status">جاري التحميل...</div>
+  <div class="box">
+    <input id="myId" readonly>
+    <button onclick="navigator.clipboard?.writeText(myId.value)">نسخ</button>
+  </div>
+  <div class="box">
+    <input id="peerId" placeholder="معرّف الطرف الآخر">
+    <button id="callBtn" onclick="callPeer()">اتصال</button>
+    <button id="endBtn" class="end" onclick="endCall()" hidden>إنهاء</button>
+  </div>
+  <div class="wrap">
+    <video id="remote" autoplay playsinline></video>
+    <video id="local" autoplay playsinline muted></video>
+  </div>
+  <div class="box">
+    <button onclick="toggle('video')">الكاميرا</button>
+    <button onclick="toggle('audio')">الصوت</button>
+  </div>
+  <script>
+    let stream, call;
+    const peer = new Peer();
+    peer.on('open', id => { myId.value = id; status.textContent = 'جاهز'; });
+    peer.on('call', c => start(c, true));
+    async function media() {
+      return stream ||= await (local.srcObject = await navigator.mediaDevices.getUserMedia({video:1,audio:1}));
+    }
+    async function callPeer() {
+      if (!peerId.value.trim()) return;
+      await media();
+      start(peer.call(peerId.value.trim(), stream), false);
+    }
+    async function start(c, answer) {
+      call = c;
+      if (answer) c.answer(await media());
+      callBtn.hidden = true; endBtn.hidden = false; status.textContent = 'متصل';
+      c.on('stream', s => remote.srcObject = s);
+      c.on('close', endCall);
+    }
+    function endCall() {
+      call?.close(); call = null; remote.srcObject = null;
+      callBtn.hidden = false; endBtn.hidden = true; status.textContent = 'منتهي';
+    }
+    function toggle(k) {
+      const t = stream?.getTracks().find(x => x.kind === k);
+      if (t) t.enabled = !t.enabled;
+    }
+    media().catch(() => status.textContent = 'يتطلب HTTPS والكاميرا');
+  </script>
+</body>
+</html>
